@@ -25,7 +25,7 @@ jobs:
 
   ios-build-and-test:
     name: iOS Simulator Tests & Release arm64 Unsigned IPA
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
