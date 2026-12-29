@@ -1,0 +1,28 @@
+Tuner iOS
+Copyright (C) 2026 Anton Maurer (iOS port)
+Copyright (C) 2014-2026 Bill Farmer (original Android application)
+
+This project is a native iOS (Swift + SwiftUI + AVFoundation) port of:
+  Tuner - An Android Tuner written in Java
+  Upstream repository: https://github.com/billthefarmer/tuner
+  Upstream commit ported: bb3848e
+  Upstream author: Bill Farmer (william j farmer [at] yahoo [dot] co [dot] uk)
+  Upstream license: GNU General Public License v3.0 or later (GPL-3.0-only)
+
+PeakDetect.swift is ported from upstream PeakDetect.java:
+  MIT License
+  Copyright (c) 2019 Leandro Cesar, 2021 Marco Vinicio Alban-Paccha
+  https://stackoverflow.com/questions/22583391/peak-peaknal-detection-in-realtime-timeseries-data
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.

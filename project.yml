@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Tuner
+options:
+  bundleIdPrefix: com.maureranton
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_TESTABILITY: YES
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  TunerCore:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Sources/TunerCore
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: TunerCore
+        DEFINES_MODULE: YES
+
+  Tuner:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/TunerApp
+      - path: Resources
+        optional: true
+    dependencies:
+      - target: TunerCore
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: Tuner
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        NSMicrophoneUsageDescription: "Tuner uses the microphone to measure the pitch of musical instruments and voices in real time."
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.tuner
+        PRODUCT_NAME: Tuner
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+
+  TunerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/TunerTests
+    dependencies:
+      - target: TunerCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.tuner.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+  TunerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/TunerUITests
+    dependencies:
+      - target: Tuner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.tuner.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tuner
+
+schemes:
+  Tuner:
+    build:
+      targets:
+        TunerCore: all
+        Tuner: all
+        TunerTests: [test]
+        TunerUITests: [test]
+    test:
+      gatherCoverageData: true
+      targets:
+        - name: TunerTests
+        - name: TunerUITests
