@@ -167,20 +167,20 @@ final class ViewModelAndSettingsTests: XCTestCase {
             offset += take
         }
         XCTAssertEqual(vm.snapshot.frequency, 440.0, accuracy: 0.5)
-        XCTAssertEqual(vm.snapshot.note, 69)
+        XCTAssertEqual(vm.snapshot.note, 57) // A4 in upstream 57-based numbering
 
-        let parts = vm.formattedNoteParts(noteNumber: 69, transpose: 0, solfa: false, bach: false)
+        let parts = vm.formattedNoteParts(noteNumber: 57, transpose: 0, solfa: false, bach: false)
         XCTAssertEqual(parts.primary, "A")
         XCTAssertEqual(parts.accidental, "")
         XCTAssertEqual(parts.octave, 4)
 
-        let solfaParts = vm.formattedNoteParts(noteNumber: 60, transpose: 0, solfa: true, bach: false)
+        let solfaParts = vm.formattedNoteParts(noteNumber: 48, transpose: 0, solfa: true, bach: false)
         XCTAssertEqual(solfaParts.primary, "Do")
-        XCTAssertEqual(solfaParts.octave, 5)
+        XCTAssertEqual(solfaParts.octave, 4)
 
-        let bachParts = vm.formattedNoteParts(noteNumber: 71, transpose: 0, solfa: false, bach: true)
+        let bachParts = vm.formattedNoteParts(noteNumber: 59, transpose: 0, solfa: false, bach: true)
         XCTAssertEqual(bachParts.primary, "H")
-        XCTAssertEqual(bachParts.octave, 5)
+        XCTAssertEqual(bachParts.octave, 4)
 
         vm.copyResultsToClipboard()
         XCTAssertFalse(vm.clipboardContent.isEmpty)
@@ -188,13 +188,13 @@ final class ViewModelAndSettingsTests: XCTestCase {
     }
 
     func testDisplayGeometryAndPaletteHelpers() {
-        // Staff note layout wrapping
-        let c5 = StaffNoteLayout.compute(noteNumber: 72, transpose: 0)
+        // Staff note layout wrapping (upstream 57-based numbering: C5 = 60, C#5 = 61)
+        let c5 = StaffNoteLayout.compute(noteNumber: 60, transpose: 0)
         XCTAssertEqual(c5.index, 0)
         XCTAssertEqual(c5.wrappedOctave, 5)
         XCTAssertEqual(c5.accidentalKind, StaffNoteLayout.natural)
 
-        let cs5 = StaffNoteLayout.compute(noteNumber: 73, transpose: 0)
+        let cs5 = StaffNoteLayout.compute(noteNumber: 61, transpose: 0)
         XCTAssertEqual(cs5.accidentalKind, StaffNoteLayout.sharp)
 
         // Meter clamping

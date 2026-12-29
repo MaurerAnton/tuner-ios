@@ -44,6 +44,7 @@ public final class SyntheticAudioCaptureProvider: AudioCaptureProvider {
     public var harmonicMix: [Double]
     public var amplitude: Double
     public let sampleRate: Int
+    public let frameIntervalMilliseconds: Int
 
     private var timer: DispatchSourceTimer?
     private let queue = DispatchQueue(label: "com.maureranton.tuner.synthetic-audio", qos: .userInteractive)
@@ -54,19 +55,24 @@ public final class SyntheticAudioCaptureProvider: AudioCaptureProvider {
         frequency: Double = 440.0,
         sampleRate: Int = TunerEngine.rate,
         amplitude: Double = 0.55,
-        harmonicMix: [Double] = [0.72, 0.16, 0.08, 0.04]
+        harmonicMix: [Double] = [0.72, 0.16, 0.08, 0.04],
+        frameIntervalMilliseconds: Int = 92
     ) {
         self.frequency = frequency
         self.sampleRate = sampleRate
         self.amplitude = amplitude
         self.harmonicMix = harmonicMix
+        self.frameIntervalMilliseconds = max(40, frameIntervalMilliseconds)
     }
 
     public func start() throws {
         guard !isRunning else { return }
         isRunning = true
+        // Emit two priming frames so waveform/FFT displays populate immediately
+        emitFrame()
+        emitFrame()
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(92))
+        timer.schedule(deadline: .now() + .milliseconds(frameIntervalMilliseconds), repeating: .milliseconds(frameIntervalMilliseconds))
         timer.setEventHandler { [weak self] in
             self?.emitFrame()
         }

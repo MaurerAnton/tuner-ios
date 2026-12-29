@@ -13,7 +13,7 @@ struct TunerApp: App {
     init() {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-UITestMode") {
-            let provider = SyntheticAudioCaptureProvider(frequency: 440.0)
+            let provider = SyntheticAudioCaptureProvider(frequency: 440.0, frameIntervalMilliseconds: 120)
             _viewModel = StateObject(wrappedValue: TunerViewModel(
                 captureProvider: provider,
                 isUITestMode: true

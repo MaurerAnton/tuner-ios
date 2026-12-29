@@ -11,6 +11,7 @@ public struct ContentView: View {
 
     @State private var showSettings = false
     @State private var showHelp = false
+    @State private var showNavigationMenu = false
     @State private var landscapeShowStaff = false
 
     public init(viewModel: TunerViewModel) {
@@ -41,6 +42,69 @@ public struct ContentView: View {
                     } else {
                         portraitBody(palette: palette)
                     }
+                }
+
+                // Top-left navigation popup menu (Settings / Help)
+                if showNavigationMenu {
+                    VStack {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Button {
+                                    showNavigationMenu = false
+                                    showSettings = true
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "gearshape")
+                                        Text("Settings")
+                                        Spacer()
+                                    }
+                                    .font(.body.weight(.medium))
+                                    .foregroundColor(palette.toolbarForeground)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("menuSettingsButton")
+
+                                Divider()
+                                    .background(Color.white.opacity(0.2))
+
+                                Button {
+                                    showNavigationMenu = false
+                                    showHelp = true
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "questionmark.circle")
+                                        Text("Help")
+                                        Spacer()
+                                    }
+                                    .font(.body.weight(.medium))
+                                    .foregroundColor(palette.toolbarForeground)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("menuHelpButton")
+                            }
+                            .frame(width: 210)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(palette.toolbarBackground)
+                                    .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                            )
+                            .padding(.leading, 8)
+                            .padding(.top, 52)
+                            Spacer()
+                        }
+                        Spacer()
+                    }
+                    .zIndex(20)
                 }
 
                 // Toast overlay (matching Android centered Toast notifications)
@@ -116,20 +180,8 @@ public struct ContentView: View {
 
     private func topToolbar(palette: TunerPalette) -> some View {
         HStack(spacing: 10) {
-            Menu {
-                Button {
-                    showSettings = true
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
-                }
-                .accessibilityIdentifier("menuSettingsButton")
-
-                Button {
-                    showHelp = true
-                } label: {
-                    Label("Help", systemImage: "questionmark.circle")
-                }
-                .accessibilityIdentifier("menuHelpButton")
+            Button {
+                showNavigationMenu.toggle()
             } label: {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 19, weight: .semibold))
@@ -219,6 +271,7 @@ public struct ContentView: View {
                 .onLongPressGesture(minimumDuration: 0.55) {
                     viewModel.toggleFundamental()
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("scopePanel")
 
                 // Spectrum (weight 0.32)
@@ -237,6 +290,7 @@ public struct ContentView: View {
                 .onLongPressGesture(minimumDuration: 0.55) {
                     viewModel.toggleDownsample()
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("spectrumPanel")
 
                 // Display (weight 1.02)
@@ -253,30 +307,25 @@ public struct ContentView: View {
                 .onLongPressGesture(minimumDuration: 0.55) {
                     viewModel.toggleMultipleNotes()
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("displayPanel")
 
                 // Strobe / Staff (weight 0.48)
-                Group {
+                TunerPanelFrame(palette: palette) {
                     if viewModel.preferences.strobeEnabled {
-                        TunerPanelFrame(palette: palette) {
-                            StrobeCanvasView(
-                                cents: viewModel.snapshot.cents,
-                                preset: viewModel.preferences.strobeColourPreset,
-                                customForeground: viewModel.preferences.customForegroundARGB,
-                                customBackground: viewModel.preferences.customBackgroundARGB,
-                                palette: palette
-                            )
-                        }
-                        .accessibilityIdentifier("strobePanel")
+                        StrobeCanvasView(
+                            cents: viewModel.snapshot.cents,
+                            preset: viewModel.preferences.strobeColourPreset,
+                            customForeground: viewModel.preferences.customForegroundARGB,
+                            customBackground: viewModel.preferences.customBackgroundARGB,
+                            palette: palette
+                        )
                     } else {
-                        TunerPanelFrame(palette: palette) {
-                            StaffCanvasView(
-                                snapshot: viewModel.snapshot,
-                                transpose: viewModel.preferences.transpose,
-                                palette: palette
-                            )
-                        }
-                        .accessibilityIdentifier("staffPanel")
+                        StaffCanvasView(
+                            snapshot: viewModel.snapshot,
+                            transpose: viewModel.preferences.transpose,
+                            palette: palette
+                        )
                     }
                 }
                 .frame(height: max(84, available * (0.48 / totalWeight)))
@@ -285,6 +334,8 @@ public struct ContentView: View {
                 .onLongPressGesture(minimumDuration: 0.55) {
                     viewModel.cycleTheme()
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(viewModel.preferences.strobeEnabled ? "strobePanel" : "staffPanel")
 
                 // Meter (weight 0.52)
                 TunerPanelFrame(palette: palette) {
@@ -300,6 +351,7 @@ public struct ContentView: View {
                 .onLongPressGesture(minimumDuration: 0.55) {
                     viewModel.toggleScreen()
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("meterPanel")
 
                 StatusBarView(

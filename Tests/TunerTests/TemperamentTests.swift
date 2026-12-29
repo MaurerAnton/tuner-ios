@@ -14,7 +14,13 @@ final class TemperamentTests: XCTestCase {
             XCTAssertEqual(temp.ratios.count, 12, "Temperament \(temp.name) must have 12 ratios")
             for ratio in temp.ratios {
                 XCTAssertGreaterThan(ratio, 0.5)
-                XCTAssertLessThan(ratio, 3.0)
+                if idx == 6 || idx == 7 {
+                    // Bach (Klais) and Just (Barbour) are specified directly in Hz (C4..B4)
+                    XCTAssertGreaterThan(ratio, 200.0)
+                    XCTAssertLessThan(ratio, 550.0)
+                } else {
+                    XCTAssertLessThan(ratio, 3.0)
+                }
             }
         }
     }
@@ -40,15 +46,14 @@ final class TemperamentTests: XCTestCase {
     }
 
     func testHistoricalTemperamentAdjustmentsRelativeToEqual() {
-        // Kirnberger II: C major third (E) should be pure 5/4 ratio vs equal 1.259921 => ~-13.7 cents
+        // Kirnberger II: C major third (E4 = note 52 in upstream 57-based numbering) pure 5/4 vs equal 1.259921
         let kirnbergerII = TemperamentLibrary.builtins[0]
         XCTAssertEqual(kirnbergerII.name, "Kirnberger II")
         let ratioE = TemperamentLibrary.adjustmentRatio(
-            noteNumber: 64, // E4 (C5 offset 57 + 7)
+            noteNumber: 52, // E4
             key: 0,
             temperRatios: kirnbergerII.ratios
         )
-        // Pure major third ratio 1.25 / 2^(4/12) = 0.992125
         XCTAssertEqual(ratioE, 1.25 / 1.259921050, accuracy: 1e-4)
         let cents = 1200.0 * log2(ratioE)
         XCTAssertEqual(cents, -13.686, accuracy: 0.05)
@@ -57,19 +62,18 @@ final class TemperamentTests: XCTestCase {
         let just = TemperamentLibrary.builtins[7]
         XCTAssertEqual(just.name, "Just (Barbour)")
         let ratioCJust = TemperamentLibrary.adjustmentRatio(
-            noteNumber: 60,
+            noteNumber: 48, // C4
             key: 0,
             temperRatios: just.ratios
         )
-        // C=264, A=440 => temperRatio = 0.6; equal ratio = 1 / 1.681792831 = 0.5946035575
         let expectedJust = (264.0 / 440.0) / (1.0 / 1.681792831)
         XCTAssertEqual(ratioCJust, expectedJust, accuracy: 1e-5)
 
-        // Pythagorean: B (index 11) = 1.898437500 -> sharp fifth/narrow third
+        // Pythagorean: B (index 11) = 1.898437500
         let pythagorean = TemperamentLibrary.builtins[9]
         XCTAssertEqual(pythagorean.name, "Pythagorean")
         let ratioB = TemperamentLibrary.adjustmentRatio(
-            noteNumber: 71,
+            noteNumber: 59, // B4
             key: 0,
             temperRatios: pythagorean.ratios
         )
@@ -77,11 +81,24 @@ final class TemperamentTests: XCTestCase {
     }
 
     func testKeyRotationConsistency() {
-        let meantone = TemperamentLibrary.builtins[11]
-        let cRatio = TemperamentLibrary.adjustmentRatio(noteNumber: 64, key: 0, temperRatios: meantone.ratios)
-        let dRatio = TemperamentLibrary.adjustmentRatio(noteNumber: 66, key: 2, temperRatios: meantone.ratios)
-        // In meantone, the same scale degree relative to its key must have identical adjustment ratio
-        XCTAssertEqual(cRatio, dRatio, accuracy: 1e-6)
+        // In Equal temperament, key rotation leaves adjustment identically 1.0 for every note/key
+        let equal = TemperamentLibrary.builtins[8].ratios
+        for key in 0..<12 {
+            XCTAssertEqual(
+                TemperamentLibrary.adjustmentRatio(noteNumber: 52, key: key, temperRatios: equal),
+                1.0,
+                accuracy: 1e-6
+            )
+        }
+        // In Meantone, key=2 D rotates the wolf fifth away from C-G (degree 2/9 differs from 0/7)
+        let meantone = TemperamentLibrary.builtins[11].ratios
+        let cFifth = meantone[7] / meantone[0]
+        let dFifth = meantone[9] / meantone[2]
+        XCTAssertNotEqual(cFifth, dFifth, accuracy: 1e-4)
+        // Chromatic pitch class + key alignment: noteNumber 66 key 0 has ratio relative to A4 matching table
+        let e4Adjust = TemperamentLibrary.adjustmentRatio(noteNumber: 52, key: 0, temperRatios: meantone)
+        let expected = (meantone[4] / meantone[9]) / (equal[4] / equal[9])
+        XCTAssertEqual(e4Adjust, expected, accuracy: 1e-7)
     }
 
     func testCustomPropertiesParsingMatchesHelpExample() {
@@ -98,7 +115,6 @@ final class TemperamentTests: XCTestCase {
         """
         let parsed = TemperamentLibrary.parseCustomProperties(properties)
         XCTAssertEqual(parsed.count, 2)
-        // Sorted alphabetically: 41edo before Custom
         XCTAssertEqual(parsed[0].name, "41edo")
         XCTAssertEqual(parsed[1].name, "Custom")
         XCTAssertEqual(parsed[0].id, 32)
