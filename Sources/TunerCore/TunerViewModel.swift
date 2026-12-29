@@ -105,7 +105,7 @@ public final class TunerViewModel: ObservableObject {
             snapshot = newSnapshot
             // Downsample waveform for scope display (step = 1024 samples)
             let step = TunerEngine.step
-            waveformSamples = Array(engine.data.prefix(step))
+            waveformSamples = engine.data.prefix(step).map { Double($0) }
         }
     }
 
