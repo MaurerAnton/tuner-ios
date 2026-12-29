@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Accelerated complex FFT using Accelerate vDSP_DFT matching upstream Tuner.fftr sign convention
+// Accelerated double-precision complex FFT using Accelerate vDSP_DFT matching upstream Tuner.fftr
 
 import Foundation
 import Accelerate
@@ -7,7 +7,7 @@ import Accelerate
 /// Accelerated forward FFT matching upstream `Tuner.fftr` (positive-exponent kernel, 1/sqrt(N) input scaling).
 public final class RealFFT {
     public let size: Int
-    private var setup: vDSP_DFT_Setup?
+    private var setup: vDSP_DFT_SetupD?
     private var inputReal: [Double]
     private var inputImag: [Double]
     private var outputReal: [Double]
@@ -17,8 +17,8 @@ public final class RealFFT {
         precondition(size >= 4 && (size & (size - 1)) == 0, "FFT size must be a power of two >= 4")
         self.size = size
         // Upstream Java `fftr` uses a +j exponent DFT kernel (inverse sign convention).
-        // vDSP_DFT_Execute does not apply 1/N scaling, so .INVERSE matches upstream `fftr` exactly.
-        self.setup = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(size), vDSP_DFT_Direction.INVERSE)
+        // vDSP_DFT_ExecuteD does not apply 1/N scaling, so .INVERSE matches upstream `fftr` exactly.
+        self.setup = vDSP_DFT_zop_CreateSetupD(nil, vDSP_Length(size), vDSP_DFT_Direction.INVERSE)
         self.inputReal = [Double](repeating: 0.0, count: size)
         self.inputImag = [Double](repeating: 0.0, count: size)
         self.outputReal = [Double](repeating: 0.0, count: size)
@@ -27,11 +27,11 @@ public final class RealFFT {
 
     deinit {
         if let setup = setup {
-            vDSP_DFT_DestroySetup(setup)
+            vDSP_DFT_DestroySetupD(setup)
         }
     }
 
-    /// Perform FFT matching upstream `fftr(Complex a)` output layout and 1/sqrt(N) normalization.
+    /// Perform double-precision complex FFT matching upstream `fftr(Complex a)` layout and 1/sqrt(N) normalization.
     /// Input is `real[0..<size]` (imaginary assumed 0); output overwrites `real` and `imag`.
     public func forward(real: inout [Double], imag: inout [Double]) {
         guard let setup = setup else { return }
@@ -51,7 +51,7 @@ public final class RealFFT {
                            let inIPtr = inI.baseAddress,
                            let outRPtr = outR.baseAddress,
                            let outIPtr = outI.baseAddress {
-                            vDSP_DFT_Execute(setup, inRPtr, inIPtr, outRPtr, outIPtr)
+                            vDSP_DFT_ExecuteD(setup, inRPtr, inIPtr, outRPtr, outIPtr)
                         }
                     }
                 }
