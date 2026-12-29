@@ -94,15 +94,17 @@ final class TemperamentTests: XCTestCase {
                 accuracy: 1e-6
             )
         }
-        // In Quarter-comma Meantone, regular fifth C-G differs sharply from wolf fifth G#-Eb,
-        // and rotating the key shifts the temperament adjustment on E4.
+        // In Quarter-comma Meantone, 11 fifths are identical (5^(1/4)) while the wolf fifth sits
+        // between G# (index 8) and Eb (index 3). Rotating key from C (0) to C#/Db (1) aligns A->E
+        // directly onto the wolf fifth (a=8, n=3), shifting E4's adjustment by ~41 cents (~0.024).
         let meantone = TemperamentLibrary.builtins[11].ratios
         let cFifth = meantone[7] / meantone[0]
         let wolfFifth = (meantone[3] * 2.0) / meantone[8]
         XCTAssertNotEqual(cFifth, wolfFifth, accuracy: 1e-2)
         let e4KeyC = TemperamentLibrary.adjustmentRatio(noteNumber: 52, key: 0, temperRatios: meantone)
-        let e4KeyEb = TemperamentLibrary.adjustmentRatio(noteNumber: 52, key: 3, temperRatios: meantone)
-        XCTAssertNotEqual(e4KeyC, e4KeyEb, accuracy: 1e-3)
+        let e4KeyDb = TemperamentLibrary.adjustmentRatio(noteNumber: 52, key: 1, temperRatios: meantone)
+        XCTAssertNotEqual(e4KeyC, e4KeyDb, accuracy: 1e-2)
+        XCTAssertEqual(e4KeyDb, (meantone[3] / meantone[8]) / (equal[3] / equal[8]), accuracy: 1e-7)
         // Chromatic pitch class + key alignment: noteNumber 52 key 0 has ratio relative to A4 matching table
         let expected = (meantone[4] / meantone[9]) / (equal[4] / equal[9])
         XCTAssertEqual(e4KeyC, expected, accuracy: 1e-7)
