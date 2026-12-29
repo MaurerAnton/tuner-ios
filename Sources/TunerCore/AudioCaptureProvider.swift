@@ -68,9 +68,10 @@ public final class SyntheticAudioCaptureProvider: AudioCaptureProvider {
     public func start() throws {
         guard !isRunning else { return }
         isRunning = true
-        // Emit two priming frames so waveform/FFT displays populate immediately
-        emitFrame()
-        emitFrame()
+        // Prime a full FFT window plus overlap frames so pitch lock settles immediately
+        for _ in 0..<(TunerEngine.oversample + 2) {
+            emitFrame()
+        }
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + .milliseconds(frameIntervalMilliseconds), repeating: .milliseconds(frameIntervalMilliseconds))
         timer.setEventHandler { [weak self] in
@@ -90,26 +91,25 @@ public final class SyntheticAudioCaptureProvider: AudioCaptureProvider {
         guard isRunning else { return }
         let count = TunerEngine.step
         let sr = Double(sampleRate)
-        // Slight slow vibrato (+-2 cents) for visible needle/strobe life
+        // Slight slow vibrato (+-1.5 cents) for visible needle/strobe life using phase-continuous integration
         let vibratoCents = sin(Double(frameIndex) * 0.25) * 1.5
         let currentFreq = frequency * pow(2.0, vibratoCents / 1200.0)
+        let phaseStep = 2.0 * Double.pi * currentFreq / sr
         frameIndex += 1
 
         var chunk = [Int16](repeating: 0, count: count)
+        var phase = phaseAccumulator
         for i in 0..<count {
-            let t = phaseAccumulator + Double(i) / sr
             var sum = 0.0
             for (hIdx, amp) in harmonicMix.enumerated() {
                 let h = Double(hIdx + 1)
-                sum += amp * sin(2.0 * Double.pi * currentFreq * h * t)
+                sum += amp * sin(phase * h)
             }
             let clamped = max(-0.95, min(0.95, sum * amplitude))
             chunk[i] = Int16(clamped * 32767.0)
+            phase += phaseStep
         }
-        phaseAccumulator += Double(count) / sr
-        if phaseAccumulator > 1000.0 {
-            phaseAccumulator = phaseAccumulator.truncatingRemainder(dividingBy: 1.0)
-        }
+        phaseAccumulator = phase.truncatingRemainder(dividingBy: 2.0 * Double.pi)
         onSamples?(chunk, sampleRate)
     }
 }
