@@ -19,19 +19,22 @@ public final class TunerViewModel: ObservableObject {
     // Temperament list including custom loaded entries
     @Published public var temperaments: [Temperament] = TemperamentLibrary.builtins
 
-        private let engine: TunerEngine
+    private let engine: TunerEngine
     private let store: TunerPreferencesStore
     private var captureProvider: AudioCaptureProvider
     private let isUITestMode: Bool
     private var toastDismissTask: Task<Void, Never>?
+    public var copyToClipboard: (String) -> Void
 
     public init(
         store: TunerPreferencesStore = TunerPreferencesStore(),
         captureProvider: AudioCaptureProvider? = nil,
-        isUITestMode: Bool = ProcessInfo.processInfo.arguments.contains("-UITestMode")
+        isUITestMode: Bool = ProcessInfo.processInfo.arguments.contains("-UITestMode"),
+        copyToClipboard: @escaping (String) -> Void = { _ in }
     ) {
         self.store = store
         self.isUITestMode = isUITestMode
+        self.copyToClipboard = copyToClipboard
         self.engine = TunerEngine()
         let initialPrefs = store.load()
         self.preferences = initialPrefs
@@ -81,13 +84,20 @@ public final class TunerViewModel: ObservableObject {
 
     public func startAudio() {
         syncEngineConfig()
-        do {
-            try captureProvider.start()
-            isRunning = true
-            audioError = nil
-        } catch {
-            isRunning = false
-            audioError = error.localizedDescription
+        captureProvider.requestPermissionIfNeeded { [weak self] granted in
+            guard let self else { return }
+            guard granted else {
+                self.handleAudioError(.permissionDenied)
+                return
+            }
+            do {
+                try self.captureProvider.start()
+                self.isRunning = true
+                self.audioError = nil
+            } catch {
+                self.isRunning = false
+                self.audioError = error.localizedDescription
+            }
         }
     }
 
@@ -141,6 +151,7 @@ public final class TunerViewModel: ObservableObject {
         cfg.octaveFilter = preferences.octaveFilter
         cfg.lock = preferences.lockDisplay
         engine.config = cfg
+        captureProvider.inputSource = preferences.inputSource
     }
 
     public func savePreferences() {
@@ -230,6 +241,7 @@ public final class TunerViewModel: ObservableObject {
     public func copyResultsToClipboard() {
         let text = engine.formattedClipboardText(for: snapshot, multiple: preferences.multipleNotes)
         clipboardContent = text
+        copyToClipboard(text)
         showToast("Data copied to clipboard")
     }
 

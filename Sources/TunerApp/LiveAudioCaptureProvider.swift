@@ -9,6 +9,13 @@ public final class LiveAudioCaptureProvider: NSObject, AudioCaptureProvider {
     public var onSamples: (([Int16], Int) -> Void)?
     public var onError: ((AudioCaptureError) -> Void)?
     public private(set) var isRunning: Bool = false
+    public var inputSource: Int = 0 {
+        didSet {
+            guard oldValue != inputSource, isRunning else { return }
+            stop()
+            try? start()
+        }
+    }
 
     private let engine = AVAudioEngine()
     private let targetSampleRate: Double = Double(TunerEngine.rate)
@@ -20,11 +27,35 @@ public final class LiveAudioCaptureProvider: NSObject, AudioCaptureProvider {
         super.init()
     }
 
+    @MainActor
+    public func requestPermissionIfNeeded(completion: @escaping @MainActor (Bool) -> Void) {
+        Self.requestPermission { granted in
+            Task { @MainActor in
+                completion(granted)
+            }
+        }
+    }
+
+    /// Maps upstream `pref_input` (0=Default, 1=Mic, 5=Camcorder, 9=Unprocessed) to AVAudioSession mode & options.
+    public static func audioSessionMode(for inputSource: Int) -> (mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions) {
+        switch inputSource {
+        case 5: // Camcorder
+            return (.videoRecording, [.allowBluetooth])
+        case 9: // Unprocessed (raw measurement without Bluetooth HFP preprocessing)
+            return (.measurement, [])
+        case 1: // Mic
+            return (.measurement, [.allowBluetooth])
+        default: // 0: Default
+            return (.default, [.allowBluetooth])
+        }
+    }
+
     public func start() throws {
         guard !isRunning else { return }
 
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.allowBluetooth])
+        let config = Self.audioSessionMode(for: inputSource)
+        try session.setCategory(.record, mode: config.mode, options: config.options)
         try session.setPreferredSampleRate(targetSampleRate)
         try session.setActive(true, options: [])
 

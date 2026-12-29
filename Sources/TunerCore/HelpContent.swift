@@ -116,7 +116,7 @@ public enum HelpContent {
             paragraphs: [
                 "Keep screen on stops the display from turning off. Spectrum zoom controls zooming in to the current note. Solfege switches note names to Do, Re, Mi, Fa, Sol, La, Si. Bach switches B to H and B-flat to B. Multiple notes displays up to eight detected notes simultaneously."
             ],
-            subheading: "Fundamental & Note/OOctave Filters",
+            subheading: "Fundamental & Note/Octave Filters",
             subparagraphs: [
                 "Fundamental filter suppresses spurious upper harmonics. Note filters let you pick which pitch classes and octaves appear in the display."
             ],

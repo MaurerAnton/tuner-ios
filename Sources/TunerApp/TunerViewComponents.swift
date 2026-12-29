@@ -231,8 +231,9 @@ public struct SpectrumCanvasView: View {
                     context.stroke(center, with: .color(Color.green.opacity(0.5)), lineWidth: 1.0)
                 }
 
-                // Yellow markers for maxima
+                // Yellow markers and cents labels for maxima (matching Spectrum.java:189-192, 272, 287-290)
                 var markerPath = Path()
+                var centsLabels: [(CGFloat, String)] = []
                 for entry in snapshot.maxima {
                     let freq = entry.frequency
                     guard freq > 0, snapshot.fps > 0 else { continue }
@@ -243,14 +244,29 @@ public struct SpectrumCanvasView: View {
                         let span = max(0.25, nearest - lower)
                         xNorm = (freq / snapshot.fps - lower) / span * 0.5
                     } else {
-                        xNorm = SpectrumBinMapping.logX(binIndex: max(1, Int(freq / snapshot.fps)), length: spectrum.count)
+                        xNorm = SpectrumBinMapping.logX(bin: freq / snapshot.fps, length: spectrum.count)
                     }
                     guard xNorm >= 0 && xNorm <= 1 else { continue }
                     let x = CGFloat(xNorm) * size.width
                     markerPath.move(to: CGPoint(x: x, y: 0))
                     markerPath.addLine(to: CGPoint(x: x, y: size.height))
+                    if entry.reference > 0 {
+                        let c = -12.0 * log2(entry.reference / freq)
+                        if !c.isNaN && !c.isInfinite {
+                            centsLabels.append((x, String(format: "%+1.0f", c * 100.0)))
+                        }
+                    }
                 }
                 context.stroke(markerPath, with: .color(.yellow), lineWidth: 1.5)
+                for (x, labelText) in centsLabels {
+                    let resolved = context.resolve(
+                        Text(labelText)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundColor(.yellow)
+                    )
+                    let clampedX = min(max(x, 14), max(14, size.width - 14))
+                    context.draw(resolved, at: CGPoint(x: clampedX, y: max(10, size.height - 10)), anchor: .center)
+                }
             }
 
             HStack(spacing: 6) {
@@ -462,7 +478,7 @@ public struct StrobeCanvasView: View {
             )
             Canvas { context, size in
                 let bandH = size.height / 4.0
-                let baseBlock = min(size.width, size.height) / 5.0
+                let baseBlock = size.height / 4.0
                 let multipliers = [1.0, 2.0, 4.0, 8.0]
 
                 for band in 0..<4 {
@@ -719,9 +735,14 @@ public struct StaffCanvasView: View {
         let heightSpan = max(1.0, b.maxY - b.minY)
         let scale = (height / 2.0) / heightSpan
 
-        var t = CGAffineTransform(translationX: -centerX, y: -centerY)
-        t = t.scaledBy(x: -scale, y: scale)
-        t = t.translatedBy(x: margin + lineWidth / 2.0, y: -lineHeight * 3.0)
+        let m = SpectrumBinMapping.staffGlyphTransform(
+            centerX: Double(centerX),
+            centerY: Double(centerY),
+            scale: Double(scale),
+            translateX: Double(margin + lineWidth / 2.0),
+            translateY: Double(-lineHeight * 3.0)
+        )
+        let t = CGAffineTransform(a: m.a, b: 0, c: 0, d: m.d, tx: m.tx, ty: m.ty)
         return raw.applying(t)
     }
 
@@ -763,9 +784,14 @@ public struct StaffCanvasView: View {
         let heightSpan = max(1.0, b.maxY - b.minY)
         let scale = (lineHeight * 4.0) / heightSpan
 
-        var t = CGAffineTransform(translationX: -centerX, y: -centerY)
-        t = t.scaledBy(x: -scale, y: scale)
-        t = t.translatedBy(x: margin + lineWidth / 2.0, y: lineHeight * 3.0)
+        let m = SpectrumBinMapping.staffGlyphTransform(
+            centerX: Double(centerX),
+            centerY: Double(centerY),
+            scale: Double(scale),
+            translateX: Double(margin + lineWidth / 2.0),
+            translateY: Double(lineHeight * 3.0)
+        )
+        let t = CGAffineTransform(a: m.a, b: 0, c: 0, d: m.d, tx: m.tx, ty: m.ty)
         return raw.applying(t)
     }
 
@@ -784,7 +810,7 @@ public struct StaffCanvasView: View {
         let b = boundsOf(raw)
         let heightSpan = max(1.0, b.maxY - b.minY)
         let scale = (lineHeight * 1.5) / heightSpan
-        return raw.applying(CGAffineTransform(scaleX: -scale, y: scale))
+        return raw.applying(CGAffineTransform(scaleX: scale, y: -scale))
     }
 
     private static func buildSharp(lineHeight: CGFloat, lineWidth: CGFloat) -> Path {
@@ -803,9 +829,14 @@ public struct StaffCanvasView: View {
         let heightSpan = max(1.0, b.maxY - b.minY)
         let scale = (lineHeight * 3.0) / heightSpan
 
-        var t = CGAffineTransform(translationX: -centerX, y: -centerY)
-        t = t.scaledBy(x: -scale, y: scale)
-        t = t.translatedBy(x: -lineWidth / 2.0, y: 0)
+        let m = SpectrumBinMapping.staffGlyphTransform(
+            centerX: Double(centerX),
+            centerY: Double(centerY),
+            scale: Double(scale),
+            translateX: Double(-lineWidth / 2.0),
+            translateY: 0.0
+        )
+        let t = CGAffineTransform(a: m.a, b: 0, c: 0, d: m.d, tx: m.tx, ty: m.ty)
         return raw.applying(t)
     }
 
@@ -842,9 +873,14 @@ public struct StaffCanvasView: View {
         let heightSpan = max(1.0, b.maxY - b.minY)
         let scale = (lineHeight * 3.0) / heightSpan
 
-        var t = CGAffineTransform(translationX: -centerX, y: -centerY)
-        t = t.scaledBy(x: -scale, y: scale)
-        t = t.translatedBy(x: -lineWidth / 2.0, y: -lineHeight / 2.0)
+        let m = SpectrumBinMapping.staffGlyphTransform(
+            centerX: Double(centerX),
+            centerY: Double(centerY),
+            scale: Double(scale),
+            translateX: Double(-lineWidth / 2.0),
+            translateY: Double(-lineHeight / 2.0)
+        )
+        let t = CGAffineTransform(a: m.a, b: 0, c: 0, d: m.d, tx: m.tx, ty: m.ty)
         return raw.applying(t)
     }
 }

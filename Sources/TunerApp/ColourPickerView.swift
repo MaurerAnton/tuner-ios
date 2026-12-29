@@ -74,11 +74,13 @@ public struct HSVColourWheel: View {
                             let dy = value.location.y - outerRadius
                             let dist = sqrt(dx * dx + dy * dy)
                             if dist > centreRadius && outerRadius > 0 {
-                                // Map angle to HSV hue matching ColourPicker.java
+                                // Map angle to HSV hue and radial ring distance to saturation
                                 let angleDeg = atan2(dy, -dx) * 180.0 / .pi
                                 let deg = ((angleDeg + 180.0).truncatingRemainder(dividingBy: 360.0) + 360.0)
                                     .truncatingRemainder(dividingBy: 360.0)
                                 hue = deg / 360.0
+                                let radialNorm = max(0.0, min(1.0, (dist - centreRadius) / max(1.0, outerRadius - centreRadius)))
+                                saturation = 0.35 + 0.65 * radialNorm
                                 updateColour()
                             }
                         }
@@ -90,7 +92,8 @@ public struct HSVColourWheel: View {
 
     private func updateColour() {
         let c = Self.hsvToRGB(h: hue, s: saturation, v: brightness)
-        selectedColour = RGBAColour(red: c.r, green: c.g, blue: c.b, alpha: 1.0)
+        let preservedAlpha = selectedColour.alpha > 0 ? selectedColour.alpha : (191.0 / 255.0)
+        selectedColour = RGBAColour(red: c.r, green: c.g, blue: c.b, alpha: preservedAlpha)
     }
 
     public static func hsvToRGB(h: Double, s: Double, v: Double) -> (r: Double, g: Double, b: Double) {

@@ -369,8 +369,16 @@ public struct ContentView: View {
 
     private func landscapeBody(palette: TunerPalette) -> some View {
         GeometryReader { geo in
-            let available = max(100, geo.size.height - 8)
-            VStack(spacing: 8) {
+            // Upstream res/layout-land/main.xml weights: 1.02 (display/staff), 0.52 (meter), 0.10 (status)
+            let totalWeight: CGFloat = 1.02 + 0.52 + 0.10
+            let spacing: CGFloat = 6
+            let available = max(120, geo.size.height - spacing * 2 - 4)
+            let statusHeight = max(22, available * (0.10 / totalWeight))
+            let remaining = max(80, available - statusHeight)
+            let displayHeight = remaining * (1.02 / (1.02 + 0.52))
+            let meterHeight = remaining * (0.52 / (1.02 + 0.52))
+
+            VStack(spacing: spacing) {
                 if landscapeShowStaff {
                     TunerPanelFrame(palette: palette) {
                         StaffCanvasView(
@@ -379,7 +387,7 @@ public struct ContentView: View {
                             palette: palette
                         )
                     }
-                    .frame(height: available * 0.62)
+                    .frame(height: displayHeight)
                     .contentShape(Rectangle())
                     .onTapGesture { viewModel.toggleLock() }
                     .onLongPressGesture(minimumDuration: 0.55) { viewModel.cycleTheme() }
@@ -392,7 +400,7 @@ public struct ContentView: View {
                             palette: palette
                         )
                     }
-                    .frame(height: available * 0.62)
+                    .frame(height: displayHeight)
                     .contentShape(Rectangle())
                     .onTapGesture { viewModel.toggleLock() }
                     .onLongPressGesture(minimumDuration: 0.55) { viewModel.toggleMultipleNotes() }
@@ -406,7 +414,7 @@ public struct ContentView: View {
                         palette: palette
                     )
                 }
-                .frame(height: available * 0.31)
+                .frame(height: meterHeight)
                 .contentShape(Rectangle())
                 .onTapGesture { landscapeShowStaff.toggle() }
                 .onLongPressGesture(minimumDuration: 0.55) { viewModel.toggleScreen() }
@@ -417,6 +425,7 @@ public struct ContentView: View {
                     prefs: viewModel.preferences,
                     palette: palette
                 )
+                .frame(height: statusHeight)
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 4)

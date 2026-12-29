@@ -527,9 +527,6 @@ public final class TunerEngine {
         }
 
         var text = ""
-        if config.lock && false {
-            // Locked display keeps previous state; handled by caller using snapshot
-        }
         for i in 0..<count {
             let c = -12.0 * log2(maxima[i].reference / maxima[i].frequency) * 100.0
             if c.isNaN || c.isInfinite { continue }

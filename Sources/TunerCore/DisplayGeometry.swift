@@ -111,10 +111,35 @@ public struct ScopeTraceGeometry {
 public struct SpectrumBinMapping {
     /// Map an FFT bin index `i` into normalized x coordinate [0, 1] in log-scale (unzoomed) mode.
     public static func logX(binIndex: Int, length: Int) -> Double {
-        guard length > 0, binIndex > 0 else { return 0.0 }
+        logX(bin: Double(binIndex), length: length)
+    }
+
+    /// Map a fractional FFT bin value into normalized x coordinate [0, 1] in log-scale (unzoomed) mode,
+    /// matching upstream `Spectrum.java:272`.
+    public static func logX(bin: Double, length: Int) -> Double {
+        guard length > 1, bin > 0 else { return 0.0 }
         let lnLen = log(Double(length))
-        let val = log(Double(binIndex)) / lnLen
+        let val = log(max(1.0, bin)) / lnLen
         return max(0.0, min(1.0, val))
+    }
+
+    /// Compute the 2D affine coefficients `(a, d, tx, ty)` that center a Y-up Staff glyph at
+    /// `(centerX, centerY)`, flip Y into Y-down canvas space (`a = +scale, d = -scale`, matching
+    /// upstream `Staff.java:281-318`), and translate to `(translateX, translateY)`.
+    public static func staffGlyphTransform(
+        centerX: Double,
+        centerY: Double,
+        scale: Double,
+        translateX: Double,
+        translateY: Double
+    ) -> (a: Double, d: Double, tx: Double, ty: Double) {
+        let s = abs(scale)
+        return (
+            a: s,
+            d: -s,
+            tx: translateX - s * centerX,
+            ty: translateY + s * centerY
+        )
     }
 
     /// Compute zoomed window bounds [lowerBin, higherBin] around nearest frequency in bin units.

@@ -12,16 +12,21 @@ struct TunerApp: App {
 
     init() {
         let args = ProcessInfo.processInfo.arguments
+        let pasteboardWriter: (String) -> Void = { text in
+            UIPasteboard.general.string = text
+        }
         if args.contains("-UITestMode") {
             let provider = SyntheticAudioCaptureProvider(frequency: 440.0, frameIntervalMilliseconds: 120)
             _viewModel = StateObject(wrappedValue: TunerViewModel(
                 captureProvider: provider,
-                isUITestMode: true
+                isUITestMode: true,
+                copyToClipboard: pasteboardWriter
             ))
         } else {
             _viewModel = StateObject(wrappedValue: TunerViewModel(
                 captureProvider: LiveAudioCaptureProvider(),
-                isUITestMode: false
+                isUITestMode: false,
+                copyToClipboard: pasteboardWriter
             ))
         }
     }

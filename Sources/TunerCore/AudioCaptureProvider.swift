@@ -27,9 +27,19 @@ public protocol AudioCaptureProvider: AnyObject {
     var onSamples: (([Int16], Int) -> Void)? { get set }
     var onError: ((AudioCaptureError) -> Void)? { get set }
     var isRunning: Bool { get }
+    var inputSource: Int { get set }
 
+    @MainActor
+    func requestPermissionIfNeeded(completion: @escaping @MainActor (Bool) -> Void)
     func start() throws
     func stop()
+}
+
+public extension AudioCaptureProvider {
+    @MainActor
+    func requestPermissionIfNeeded(completion: @escaping @MainActor (Bool) -> Void) {
+        completion(true)
+    }
 }
 
 /// Deterministic synthetic provider for Simulator, UI tests, and previews.
@@ -39,6 +49,7 @@ public final class SyntheticAudioCaptureProvider: AudioCaptureProvider {
     public var onSamples: (([Int16], Int) -> Void)?
     public var onError: ((AudioCaptureError) -> Void)?
     public private(set) var isRunning: Bool = false
+    public var inputSource: Int = 0
 
     public var frequency: Double
     public var harmonicMix: [Double]

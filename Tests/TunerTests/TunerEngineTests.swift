@@ -148,13 +148,38 @@ final class TunerEngineTests: XCTestCase {
         XCTAssertEqual(last.note, 33)
     }
 
+    @MainActor
     func testLockModeFreezesOutputSnapshot() {
-        let (engine, snap) = makeSteadyEngine(frequency: 440.0)
-        XCTAssertEqual(snap.note, 57)
-        engine.config.lock = true
-        let lockedSnapshot = engine.snapshot()
-        XCTAssertTrue(lockedSnapshot.isLocked)
-        XCTAssertEqual(lockedSnapshot.cents, snap.cents, accuracy: 1e-9)
+        let suite = "tuner.lock.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TunerPreferencesStore(defaults: defaults)
+        let vm = TunerViewModel(store: store, captureProvider: SyntheticAudioCaptureProvider(), isUITestMode: true)
+
+        // Feed A4 (440 Hz) until pitch settles
+        let total = TunerEngine.samples + 6 * TunerEngine.step
+        let toneA4 = SignalTestGenerator.sine(frequency: 440.0, count: total)
+        var offset = 0
+        while offset < total {
+            let take = min(TunerEngine.step, total - offset)
+            vm.handleSamples(Array(toneA4[offset..<(offset + take)]), sampleRate: TunerEngine.rate)
+            offset += take
+        }
+        XCTAssertEqual(vm.snapshot.note, 57)
+        let frozenFreq = vm.snapshot.frequency
+
+        // Engage display lock and feed a completely different pitch (A5 = 880 Hz)
+        vm.toggleLock()
+        XCTAssertTrue(vm.preferences.lockDisplay)
+        let toneA5 = SignalTestGenerator.sine(frequency: 880.0, count: total)
+        offset = 0
+        while offset < total {
+            let take = min(TunerEngine.step, total - offset)
+            vm.handleSamples(Array(toneA5[offset..<(offset + take)]), sampleRate: TunerEngine.rate)
+            offset += take
+        }
+        XCTAssertEqual(vm.snapshot.note, 57)
+        XCTAssertEqual(vm.snapshot.frequency, frozenFreq, accuracy: 1e-6)
     }
 
     func testNoteFilterBlocksExcludedPitchClass() {
@@ -211,15 +236,78 @@ final class TunerEngineTests: XCTestCase {
     func testPeakDetectPositiveAndNegativePeaks() {
         let pd = PeakDetect()
         pd.begin(lag: 8, threshold: 2, influence: 0.5)
-        var sawPos = false
-        var sawNeg = false
-        for i in 0..<200 {
-            let sample = sin(Double(i) * 0.3) * 100.0
-            pd.add(sample)
-            if pd.getPeak() > 0 { sawPos = true }
-            if pd.getPeak() < 0 { sawNeg = true }
+        // Seed baseline at 0.0 with slight noise so std > 0, then inject sharp +100 and -100 spikes
+        for i in 0..<12 {
+            pd.add(i % 2 == 0 ? 0.5 : -0.5)
         }
-        XCTAssertTrue(sawPos || sawNeg)
-        XCTAssertFalse(pd.getFilt().isNaN)
+        pd.add(100.0)
+        XCTAssertEqual(pd.getPeak(), 1)
+        // 8-sample moving average after influence-blended +100 spike (~50.25 / 8 = 6.28125)
+        XCTAssertGreaterThan(pd.getFilt(), 5.0)
+        XCTAssertLessThan(pd.getFilt(), 8.0)
+        for i in 0..<12 {
+            pd.add(i % 2 == 0 ? 0.5 : -0.5)
+        }
+        pd.add(-100.0)
+        XCTAssertEqual(pd.getPeak(), -1)
+    }
+
+    @MainActor
+    func testClipboardCallbackAndInputSourceForwarding() {
+        let suite = "tuner.clip.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TunerPreferencesStore(defaults: defaults)
+        let provider = SyntheticAudioCaptureProvider()
+        var copiedText: String?
+        let vm = TunerViewModel(
+            store: store,
+            captureProvider: provider,
+            isUITestMode: true,
+            copyToClipboard: { copiedText = $0 }
+        )
+
+        // Feed A4 so snapshot has real data, then copy to clipboard
+        let total = TunerEngine.samples + 4 * TunerEngine.step
+        let toneA4 = SignalTestGenerator.sine(frequency: 440.0, count: total)
+        var offset = 0
+        while offset < total {
+            let take = min(TunerEngine.step, total - offset)
+            vm.handleSamples(Array(toneA4[offset..<(offset + take)]), sampleRate: TunerEngine.rate)
+            offset += take
+        }
+        vm.copyResultsToClipboard()
+        XCTAssertNotNil(copiedText)
+        XCTAssertEqual(copiedText, vm.clipboardContent)
+        XCTAssertTrue(copiedText?.contains("A4") == true)
+
+        // Changing inputSource preference must forward directly to AudioCaptureProvider
+        vm.updatePreferences { $0.inputSource = 5 }
+        XCTAssertEqual(provider.inputSource, 5)
+        vm.updatePreferences { $0.inputSource = 9 }
+        XCTAssertEqual(provider.inputSource, 9)
+    }
+
+    func testStaffGlyphTransformAndFractionalSpectrumLogX() {
+        let m = SpectrumBinMapping.staffGlyphTransform(
+            centerX: 10.0,
+            centerY: 20.0,
+            scale: 2.5,
+            translateX: 100.0,
+            translateY: 50.0
+        )
+        // Must preserve X upright (+scale) and flip Y (-scale) for Y-up glyph curves on Y-down canvas
+        XCTAssertEqual(m.a, 2.5, accuracy: 1e-9)
+        XCTAssertEqual(m.d, -2.5, accuracy: 1e-9)
+        // Center point (10, 20) must map exactly to (translateX, translateY) = (100, 50)
+        XCTAssertEqual(m.a * 10.0 + m.tx, 100.0, accuracy: 1e-9)
+        XCTAssertEqual(m.d * 20.0 + m.ty, 50.0, accuracy: 1e-9)
+
+        // Fractional bin mapping produces strictly monotonic values between integer bins
+        let x10 = SpectrumBinMapping.logX(bin: 10.0, length: 4096)
+        let x105 = SpectrumBinMapping.logX(bin: 10.5, length: 4096)
+        let x11 = SpectrumBinMapping.logX(bin: 11.0, length: 4096)
+        XCTAssertGreaterThan(x105, x10)
+        XCTAssertLessThan(x105, x11)
     }
 }
