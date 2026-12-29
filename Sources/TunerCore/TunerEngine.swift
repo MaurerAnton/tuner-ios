@@ -47,7 +47,35 @@ public struct TunerSnapshot: Equatable {
     public var fps: Double = Double(TunerEngine.rate) / Double(TunerEngine.samples)
     public var isLocked: Bool = false
 
-    public init() {}
+    public init(
+        sampleRate: Int = TunerEngine.rate,
+        signalLevel: Float = 0.0,
+        frequency: Double = 0.0,
+        nearest: Double = 0.0,
+        lower: Double = 0.0,
+        higher: Double = 0.0,
+        difference: Double = 0.0,
+        cents: Double = 0.0,
+        note: Int = 0,
+        count: Int = 0,
+        maxima: [MaximaEntry] = [],
+        fps: Double = Double(TunerEngine.rate) / Double(TunerEngine.samples),
+        isLocked: Bool = false
+    ) {
+        self.sampleRate = sampleRate
+        self.signalLevel = signalLevel
+        self.frequency = frequency
+        self.nearest = nearest
+        self.lower = lower
+        self.higher = higher
+        self.difference = difference
+        self.cents = cents
+        self.note = note
+        self.count = count
+        self.maxima = maxima
+        self.fps = fps
+        self.isLocked = isLocked
+    }
 }
 
 public final class TunerEngine {

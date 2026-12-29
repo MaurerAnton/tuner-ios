@@ -17,8 +17,8 @@ public final class RealFFT {
         precondition(size >= 4 && (size & (size - 1)) == 0, "FFT size must be a power of two >= 4")
         self.size = size
         // Upstream Java `fftr` uses a +j exponent DFT kernel (inverse sign convention).
-        // vDSP_DFT_Execute does not apply 1/N scaling, so .inverse matches upstream `fftr` exactly.
-        self.setup = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(size), .inverse)
+        // vDSP_DFT_Execute does not apply 1/N scaling, so .INVERSE matches upstream `fftr` exactly.
+        self.setup = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(size), vDSP_DFT_Direction.INVERSE)
         self.inputReal = [Double](repeating: 0.0, count: size)
         self.inputImag = [Double](repeating: 0.0, count: size)
         self.outputReal = [Double](repeating: 0.0, count: size)

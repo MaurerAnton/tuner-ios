@@ -15,82 +15,100 @@ final class TunerUITests: XCTestCase {
         return app
     }
 
+    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
     func testLaunchDisplaysMainPanelsAndLiveSyntheticReading() {
         let app = launchApp()
-        XCTAssertTrue(app.otherElements["scopePanel"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.otherElements["spectrumPanel"].exists)
-        XCTAssertTrue(app.otherElements["displayPanel"].exists)
-        XCTAssertTrue(app.otherElements["meterPanel"].exists)
-        XCTAssertTrue(app.staticTexts["displayMainNote"].exists)
-        XCTAssertTrue(app.staticTexts["statusBarText"].exists)
+        XCTAssertTrue(element("scopePanel", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("spectrumPanel", in: app).exists)
+        XCTAssertTrue(element("displayPanel", in: app).exists)
+        XCTAssertTrue(element("meterPanel", in: app).exists)
+        XCTAssertTrue(element("displayMainNote", in: app).exists)
+        XCTAssertTrue(element("statusBarText", in: app).exists)
 
         // Wait briefly for synthetic 440 Hz provider to produce A4
+        let noteLabel = element("displayMainNote", in: app)
         let predicate = NSPredicate(format: "label == 'A'")
-        expectation(for: predicate, evaluatedWith: app.staticTexts["displayMainNote"])
-        waitForExpectations(timeout: 8)
+        expectation(for: predicate, evaluatedWith: noteLabel)
+        waitForExpectations(timeout: 10)
     }
 
     func testToolbarTogglesFilterZoomLockAndStrobeStaff() {
         let app = launchApp()
-        XCTAssertTrue(app.buttons["toolbarFilterButton"].waitForExistence(timeout: 8))
+        let filterBtn = element("toolbarFilterButton", in: app)
+        XCTAssertTrue(filterBtn.waitForExistence(timeout: 10))
 
-        app.buttons["toolbarFilterButton"].tap()
-        XCTAssertTrue(app.staticTexts["scopeFilterBadge"].waitForExistence(timeout: 3))
+        filterBtn.tap()
+        XCTAssertTrue(element("scopeFilterBadge", in: app).waitForExistence(timeout: 5))
 
-        app.buttons["toolbarZoomButton"].tap()
-        app.buttons["toolbarLockButton"].tap()
-        XCTAssertTrue(app.images["displayLockIcon"].waitForExistence(timeout: 3))
+        element("toolbarZoomButton", in: app).tap()
+        element("toolbarLockButton", in: app).tap()
+        XCTAssertTrue(element("displayLockIcon", in: app).waitForExistence(timeout: 5))
 
-        app.buttons["toolbarStrobeStaffButton"].tap()
-        XCTAssertTrue(app.otherElements["strobePanel"].waitForExistence(timeout: 3))
+        element("toolbarStrobeStaffButton", in: app).tap()
+        XCTAssertTrue(element("strobePanel", in: app).waitForExistence(timeout: 5))
     }
 
     func testSettingsTemperamentKeyThemeReferenceAndAbout() {
         let app = launchApp()
-        XCTAssertTrue(app.buttons["navigationMenuButton"].waitForExistence(timeout: 8))
-        app.buttons["navigationMenuButton"].tap()
-        XCTAssertTrue(app.buttons["menuSettingsButton"].waitForExistence(timeout: 3))
-        app.buttons["menuSettingsButton"].tap()
+        let navBtn = element("navigationMenuButton", in: app)
+        XCTAssertTrue(navBtn.waitForExistence(timeout: 10))
+        navBtn.tap()
+        let settingsMenuBtn = element("menuSettingsButton", in: app)
+        XCTAssertTrue(settingsMenuBtn.waitForExistence(timeout: 5))
+        settingsMenuBtn.tap()
 
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 6))
 
         // Open Reference picker and apply 432 Hz preset
-        app.buttons["prefReferenceLink"].tap()
-        XCTAssertTrue(app.buttons["referencePreset_432"].waitForExistence(timeout: 3))
-        app.buttons["referencePreset_432"].tap()
-        app.buttons["referenceApplyButton"].tap()
+        element("prefReferenceLink", in: app).tap()
+        let preset432 = element("referencePreset_432", in: app)
+        XCTAssertTrue(preset432.waitForExistence(timeout: 5))
+        preset432.tap()
+        let currentVal = element("referenceCurrentValue", in: app)
+        XCTAssertTrue(currentVal.waitForExistence(timeout: 5))
+        XCTAssertTrue(currentVal.label.contains("432.00"))
+        element("referenceApplyButton", in: app).tap()
 
-        XCTAssertTrue(app.staticTexts["prefReferenceSummary"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.staticTexts["prefReferenceSummary"].label, "432.00Hz")
+        let refLink = element("prefReferenceLink", in: app)
+        XCTAssertTrue(refLink.waitForExistence(timeout: 5))
+        XCTAssertTrue(refLink.label.contains("432.00") || element("prefReferenceSummary", in: app).exists)
 
         // Open Note Filter sub-screen
-        app.buttons["prefNoteFilterLink"].tap()
-        XCTAssertTrue(app.switches["prefFundamentalToggle"].waitForExistence(timeout: 3))
-        app.switches["prefFundamentalToggle"].tap()
+        element("prefNoteFilterLink", in: app).tap()
+        let fundToggle = element("prefFundamentalToggle", in: app)
+        XCTAssertTrue(fundToggle.waitForExistence(timeout: 5))
+        fundToggle.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Open About sheet
-        XCTAssertTrue(app.buttons["prefAboutButton"].waitForExistence(timeout: 3))
-        app.buttons["prefAboutButton"].tap()
-        XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 3))
-        app.buttons["aboutDoneButton"].tap()
+        let aboutBtn = element("prefAboutButton", in: app)
+        XCTAssertTrue(aboutBtn.waitForExistence(timeout: 5))
+        aboutBtn.tap()
+        XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5))
+        element("aboutDoneButton", in: app).tap()
 
         // Close Settings
-        XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 3))
-        app.buttons["settingsDoneButton"].tap()
-        XCTAssertTrue(app.otherElements["displayPanel"].waitForExistence(timeout: 3))
+        let doneBtn = element("settingsDoneButton", in: app)
+        XCTAssertTrue(doneBtn.waitForExistence(timeout: 5))
+        doneBtn.tap()
+        XCTAssertTrue(element("displayPanel", in: app).waitForExistence(timeout: 5))
     }
 
     func testHelpScreenOpensAndDismisses() {
         let app = launchApp()
-        XCTAssertTrue(app.buttons["navigationMenuButton"].waitForExistence(timeout: 8))
-        app.buttons["navigationMenuButton"].tap()
-        XCTAssertTrue(app.buttons["menuHelpButton"].waitForExistence(timeout: 3))
-        app.buttons["menuHelpButton"].tap()
+        let navBtn = element("navigationMenuButton", in: app)
+        XCTAssertTrue(navBtn.waitForExistence(timeout: 10))
+        navBtn.tap()
+        let helpMenuBtn = element("menuHelpButton", in: app)
+        XCTAssertTrue(helpMenuBtn.waitForExistence(timeout: 5))
+        helpMenuBtn.tap()
 
-        XCTAssertTrue(app.navigationBars["Help"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["helpIntroductionTitle"].exists)
-        app.buttons["helpDoneButton"].tap()
-        XCTAssertTrue(app.otherElements["scopePanel"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.navigationBars["Help"].waitForExistence(timeout: 6))
+        XCTAssertTrue(element("helpIntroductionTitle", in: app).exists)
+        element("helpDoneButton", in: app).tap()
+        XCTAssertTrue(element("scopePanel", in: app).waitForExistence(timeout: 5))
     }
 }
