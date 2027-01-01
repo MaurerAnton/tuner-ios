@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Web PWA CI
+
+on:
+  push:
+    branches: [web]
+  pull_request:
+    branches: [web]
+  workflow_dispatch:
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web-hygiene:
+    name: Web hygiene, SPDX, English-only & LOC parity
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run web hygiene and stub checks
+        run: python3 tools/web_tidy.py --spdx GPL-3.0-only --max-swift-loc 5101 --min-ratio 0.55
+
+  web-test-build:
+    name: Typecheck, Unit/Integration Tests, E2E & Production Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Run unit and integration tests with coverage
+        run: npm run test -- --run --coverage
+      - name: Build production PWA bundle
+        run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E browser tests
+        run: npm run test:e2e
+      - name: Upload PWA dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tuner-web-dist
+          path: web/dist
+          retention-days: 14

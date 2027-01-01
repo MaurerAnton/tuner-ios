@@ -1,0 +1,24 @@
+{
+  "name": "Tuner",
+  "short_name": "Tuner",
+  "description": "Precision 32-temperament chromatic and accordion instrument tuner with real-time FFT, strobe, staff, and spectrum.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#00796B",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

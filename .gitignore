@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.swiftpm/
+.build/
+DerivedData/
+build-ios/
+__pycache__/
+*.pyc
